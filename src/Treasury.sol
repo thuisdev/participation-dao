@@ -13,10 +13,10 @@ import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/Reentrancy
 /// @author Adrian (thuisdev)
 /// @notice Holds the ETH and ERC20 tokens the DAO receives, mainly ETH via Earner.fundTreasury. Funds can only leave
 ///         through an approved governance proposal executed by the timelock, and payouts can be paused in an emergency.
-/// @dev DAO-3: owned by the TimelockController from deployment. The owner is set directly in the constructor, so no
+/// @dev Owned by the TimelockController from deployment. The owner is set directly in the constructor, so no
 ///      acceptOwnership proposal is needed; Ownable2Step still protects every later ownership transfer. Only the owner
-///      can release ETH or ERC20 tokens, and both payout paths are protected by ReentrancyGuardTransient. DAO-7:
-///      releaseETH is the concrete action that approved proposals execute. DAO-8: Ownable controls payouts,
+///      can release ETH or ERC20 tokens, and both payout paths are protected by ReentrancyGuardTransient.
+///      releaseETH is the concrete action that approved proposals execute. Ownable controls payouts,
 ///      AccessControl controls pausing; the timelock is both owner and DEFAULT_ADMIN_ROLE, so every permission is
 ///      managed by governance while a separate PAUSER_ROLE can stop payouts quickly.
 contract Treasury is Ownable2Step, ReentrancyGuardTransient, Pausable, AccessControl {
@@ -27,7 +27,7 @@ contract Treasury is Ownable2Step, ReentrancyGuardTransient, Pausable, AccessCon
     // -------------------------------------------------------------------------
 
     /// @notice Role allowed to pause and unpause releaseETH and releaseERC20.
-    /// @dev DAO-8: separate from DEFAULT_ADMIN_ROLE so a fast responder can pause while role changes stay with governance.
+    /// @dev Separate from DEFAULT_ADMIN_ROLE so a fast responder can pause while role changes stay with governance.
     bytes32 public constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
 
     // -------------------------------------------------------------------------
@@ -35,13 +35,13 @@ contract Treasury is Ownable2Step, ReentrancyGuardTransient, Pausable, AccessCon
     // -------------------------------------------------------------------------
 
     /// @notice Emitted when ETH is released to a receiver.
-    /// @dev DAO-7: emitted before the transfer (checks-effects-interactions).
+    /// @dev Emitted before the transfer (checks-effects-interactions).
     /// @param receiver Account that receives the ETH.
     /// @param amount Amount released in wei.
     event GrantReleased(address indexed receiver, uint256 amount);
 
     /// @notice Emitted when ERC20 tokens are released to a receiver.
-    /// @dev DAO-3: emitted before the transfer (checks-effects-interactions).
+    /// @dev Emitted before the transfer (checks-effects-interactions).
     /// @param token ERC20 token that was released.
     /// @param receiver Account that receives the tokens.
     /// @param amount Amount released in the token's smallest unit.
@@ -70,7 +70,7 @@ contract Treasury is Ownable2Step, ReentrancyGuardTransient, Pausable, AccessCon
     // -------------------------------------------------------------------------
 
     /// @notice Deploys the Treasury with the timelock as owner and role admin, and assigns the initial pauser.
-    /// @dev DAO-3: Ownable reverts with OwnableInvalidOwner if `timelock_` is the zero address. DAO-8: the timelock
+    /// @dev Ownable reverts with OwnableInvalidOwner if `timelock_` is the zero address. The timelock
     ///      receives DEFAULT_ADMIN_ROLE so only governance can grant or revoke PAUSER_ROLE.
     /// @param timelock_ TimelockController that owns the Treasury, executes approved payouts and manages roles.
     /// @param initialPauser Account that receives PAUSER_ROLE and can pause payouts without a proposal.
@@ -84,7 +84,7 @@ contract Treasury is Ownable2Step, ReentrancyGuardTransient, Pausable, AccessCon
     // -------------------------------------------------------------------------
 
     /// @notice Accepts plain ETH transfers, e.g. funding forwarded by the Earner or direct donations.
-    /// @dev DAO-3: direct transfers do not earn points; only Earner.fundTreasury does. Not pausable, so funding never
+    /// @dev Direct transfers do not earn points; only Earner.fundTreasury does. Not pausable, so funding never
     ///      gets stuck in the Earner while payouts are paused.
     receive() external payable {}
 
@@ -93,8 +93,8 @@ contract Treasury is Ownable2Step, ReentrancyGuardTransient, Pausable, AccessCon
     // -------------------------------------------------------------------------
 
     /// @notice Sends ETH from the Treasury to a receiver.
-    /// @dev DAO-3 / DAO-7: only callable by the owner (the timelock), so ETH only moves through an executed proposal.
-    ///      Checks non-zero receiver, non-zero amount and sufficient balance. DAO-8: blocked while paused; checks, then
+    /// @dev Only callable by the owner (the timelock), so ETH only moves through an executed proposal.
+    ///      Checks non-zero receiver, non-zero amount and sufficient balance. Blocked while paused; checks, then
     ///      event, then the ETH transfer as the last step, additionally guarded by nonReentrant.
     /// @param receiver Account that receives the ETH.
     /// @param amount Amount to send in wei.
@@ -115,8 +115,8 @@ contract Treasury is Ownable2Step, ReentrancyGuardTransient, Pausable, AccessCon
     }
 
     /// @notice Sends ERC20 tokens held by the Treasury to a receiver.
-    /// @dev DAO-3: the Treasury can hold any ERC20 and only the owner (the timelock) can release it, so no token gets
-    ///      stuck. SafeERC20 reverts on failure and supports tokens that do not return a bool. DAO-8: blocked while
+    /// @dev The Treasury can hold any ERC20 and only the owner (the timelock) can release it, so no token gets
+    ///      stuck. SafeERC20 reverts on failure and supports tokens that do not return a bool. Blocked while
     ///      paused; checks, then event, then the transfer, guarded by nonReentrant.
     /// @param token ERC20 token to release.
     /// @param receiver Account that receives the tokens.
@@ -140,14 +140,14 @@ contract Treasury is Ownable2Step, ReentrancyGuardTransient, Pausable, AccessCon
     }
 
     /// @notice Pauses releaseETH and releaseERC20.
-    /// @dev DAO-8: only callable by PAUSER_ROLE. Emits Paused. A proposal queued during the pause can only be executed
+    /// @dev Only callable by PAUSER_ROLE. Emits Paused. A proposal queued during the pause can only be executed
     ///      after unpausing.
     function pause() external onlyRole(PAUSER_ROLE) {
         _pause();
     }
 
     /// @notice Resumes releaseETH and releaseERC20.
-    /// @dev DAO-8: only callable by PAUSER_ROLE. Emits Unpaused.
+    /// @dev Only callable by PAUSER_ROLE. Emits Unpaused.
     function unpause() external onlyRole(PAUSER_ROLE) {
         _unpause();
     }
@@ -157,7 +157,7 @@ contract Treasury is Ownable2Step, ReentrancyGuardTransient, Pausable, AccessCon
     // -------------------------------------------------------------------------
 
     /// @notice Reverts if the receiver is the zero address or the amount is zero.
-    /// @dev DAO-7: shared input checks of releaseETH and releaseERC20.
+    /// @dev Shared input checks of releaseETH and releaseERC20.
     /// @param receiver Account that would receive the payout.
     /// @param amount Requested payout amount.
     function _checkReceiverAndAmount(address receiver, uint256 amount) private pure {

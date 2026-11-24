@@ -14,8 +14,8 @@ import {Time} from "@openzeppelin/contracts/utils/types/Time.sol";
 /// @author Adrian (thuisdev)
 /// @notice Holds the voting power users earn through on-chain participation. Tokens cannot be transferred and are only
 ///         minted by the Earner contract. Holders must delegate (to themselver or another acc)
-/// @dev DAO-1: ERC20Votes stores checkpoints of voting power, which the Governor reads via getPastVotes.
-///      DAO-1 / DAO-5: delegate, delegateBySig, delegates, getVotes, getPastVotes, getPastTotalSupply and the events
+/// @dev ERC20Votes stores checkpoints of voting power, which the Governor reads via getPastVotes.
+///      Delegate, delegateBySig, delegates, getVotes, getPastVotes, getPastTotalSupply and the events
 ///      DelegateChanged and DelegateVotesChanged are inherited unchanged from OpenZeppelin Votes, which keeps the token
 ///      compatible with the Governor and with Snapshot. The clock is overridden to timestamps (ERC-6372) so Governor
 ///      periods, the timelock delay and Earner epochs all use seconds.
@@ -25,7 +25,7 @@ contract ParticipationToken is ERC20, AccessControlDefaultAdminRules, ERC20Permi
     // -------------------------------------------------------------------------
 
     /// @notice Role allowed to mint voting points. Granted to the Earner contract in the deploy script.
-    /// @dev DAO-1 / DAO-8: minting is restricted to the Earner through AccessControl.
+    /// @dev Minting is restricted to the Earner through AccessControl.
     bytes32 public constant MINTER_ROLE = keccak256("MINTER_ROLE");
 
     // -------------------------------------------------------------------------
@@ -40,7 +40,7 @@ contract ParticipationToken is ERC20, AccessControlDefaultAdminRules, ERC20Permi
     // -------------------------------------------------------------------------
 
     /// @notice Deploys the token and assigns the initial default admin.
-    /// @dev DAO-8: AccessControlDefaultAdminRules makes admin transfers two-step and delayed by `initialAdminDelay`.
+    /// @dev AccessControlDefaultAdminRules makes admin transfers two-step and delayed by `initialAdminDelay`.
     ///      Reverts with AccessControlInvalidDefaultAdmin if `initialAdmin` is the zero address. MINTER_ROLE is not
     ///      granted here because the Earner is deployed after the token and needs the token address in its constructor.
     /// @param initialAdmin Account that receives DEFAULT_ADMIN_ROLE and grants MINTER_ROLE to the Earner.
@@ -56,7 +56,7 @@ contract ParticipationToken is ERC20, AccessControlDefaultAdminRules, ERC20Permi
     // -------------------------------------------------------------------------
 
     /// @notice Mints voting points to an account.
-    /// @dev DAO-1: only callable by MINTER_ROLE (the Earner). Minted points only
+    /// @dev Only callable by MINTER_ROLE (the Earner). Minted points only
     ///      count as votes once `to` has delegated.
     /// @param to Account receiving the points.
     /// @param amount Number of points to mint, with 18 decimals.
@@ -96,7 +96,7 @@ contract ParticipationToken is ERC20, AccessControlDefaultAdminRules, ERC20Permi
     // -------------------------------------------------------------------------
 
     /// @notice Updates balances and voting units on mint and burn, and blocks every transfer.
-    /// @dev DAO-1: the token is non-transferable. Only mints (`from` is zero) and burns (`to` is zero) pass. transfer and
+    /// @dev The token is non-transferable. Only mints (`from` is zero) and burns (`to` is zero) pass. transfer and
     ///      transferFrom both route through this function and revert. super._update calls ERC20Votes, which moves the
     ///      voting units to the delegate of `to` and writes a checkpoint.
     /// @param from Sender, the zero address for mints.

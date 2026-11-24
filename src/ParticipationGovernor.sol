@@ -16,7 +16,7 @@ import {IVotes} from "@openzeppelin/contracts/governance/utils/IVotes.sol";
 /// @author Adrian (thuisdev)
 /// @notice Lets accounts with delegated ParticipationToken votes create, vote on, queue and execute proposals. Approved
 ///         proposals are executed by the TimelockController, which owns the Treasury and every managed contract.
-/// @dev DAO-2: composed from OpenZeppelin modules:
+/// @dev Composed from OpenZeppelin modules:
 ///      - GovernorSettings: votingDelay, votingPeriod and proposalThreshold, later changeable only through a proposal
 ///      - GovernorVotes: reads voting power from the ParticipationToken via getPastVotes at the proposal snapshot
 ///      - GovernorVotesQuorumFraction: quorum as a percentage of the token's total supply at the proposal snapshot
@@ -37,7 +37,7 @@ contract ParticipationGovernor is
     // -------------------------------------------------------------------------
 
     /// @notice Deploys the Governor, wires it to the voting token and the timelock and sets the governance parameters.
-    /// @dev DAO-2: all parameters are passed in by the deploy script, so the testnet demo can use short durations while
+    /// @dev All parameters are passed in by the deploy script, so the testnet demo can use short durations while
     ///      the README justifies production values. GovernorSettings reverts with GovernorInvalidVotingPeriod if
     ///      `votingPeriod_` is zero; GovernorVotesQuorumFraction reverts with GovernorInvalidQuorumFraction if
     ///      `quorumPercentage_` is above 100.
@@ -93,7 +93,7 @@ contract ParticipationGovernor is
     }
 
     /// @notice Returns the minimum voting power an account needs to create a proposal.
-    /// @dev DAO-2 / DAO-6: only accounts with at least this many delegated votes can propose. Required override between
+    /// @dev Only accounts with at least this many delegated votes can propose. Required override between
     ///      Governor and GovernorSettings; the value is stored in GovernorSettings and changeable only by governance.
     /// @return threshold Minimum voting power in token units (18 decimals).
     function proposalThreshold() public view override(Governor, GovernorSettings) returns (uint256 threshold) {

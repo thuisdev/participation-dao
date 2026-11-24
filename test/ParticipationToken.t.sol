@@ -54,10 +54,10 @@ contract ParticipationTokenTest is Test {
     }
 
     // -------------------------------------------------------------------------
-    // Minting (DAO-1, DAO-8)
+    // Minting
     // -------------------------------------------------------------------------
 
-    /// @notice DAO-1: the account holding MINTER_ROLE can mint, and balance and total supply increase.
+    /// @notice The account holding MINTER_ROLE can mint, and balance and total supply increase.
     function test_mint_byMinter_increasesBalanceAndSupply() public {
         vm.prank(_minter);
         _token.mint(_bob, EXTRA_POINTS);
@@ -66,7 +66,7 @@ contract ParticipationTokenTest is Test {
         assertEq(_token.totalSupply(), ALICE_POINTS + BOB_POINTS + EXTRA_POINTS);
     }
 
-    /// @notice DAO-1 / DAO-8: accounts without MINTER_ROLE cannot mint, so voting power can only come from the Earner.
+    /// @notice Accounts without MINTER_ROLE cannot mint, so voting power can only come from the Earner.
     function test_mint_byNonMinter_revertsUnauthorizedAccount() public {
         vm.expectRevert(
             abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, _bob, _token.MINTER_ROLE())
@@ -76,17 +76,17 @@ contract ParticipationTokenTest is Test {
     }
 
     // -------------------------------------------------------------------------
-    // Non-transferability (DAO-1)
+    // Non-transferability
     // -------------------------------------------------------------------------
 
-    /// @notice DAO-1: direct transfers between holders revert.
+    /// @notice Direct transfers between holders revert.
     function test_transfer_betweenHolders_revertsNonTransferable() public {
         vm.expectRevert(ParticipationToken.NonTransferable.selector);
         vm.prank(_alice);
         _token.transfer(_bob, EXTRA_POINTS);
     }
 
-    /// @notice DAO-1: approve still works, but transferFrom reverts even with a valid allowance.
+    /// @notice Approve still works, but transferFrom reverts even with a valid allowance.
     function test_transferFrom_withApproval_revertsNonTransferable() public {
         vm.prank(_alice);
         _token.approve(_bob, EXTRA_POINTS);
@@ -96,7 +96,7 @@ contract ParticipationTokenTest is Test {
         _token.transferFrom(_alice, _bob, EXTRA_POINTS);
     }
 
-    /// @notice DAO-1: no amount, including zero and amounts above the balance, can be transferred.
+    /// @notice No amount, including zero and amounts above the balance, can be transferred.
     function testFuzz_transfer_anyAmount_revertsNonTransferable(uint256 amount) public {
         vm.expectRevert(ParticipationToken.NonTransferable.selector);
         vm.prank(_alice);
@@ -104,7 +104,7 @@ contract ParticipationTokenTest is Test {
     }
 
     // -------------------------------------------------------------------------
-    // Clock and checkpoints (DAO-1)
+    // Clock and checkpoints
     // -------------------------------------------------------------------------
 
     /// @notice ERC-6372: the overridden clock returns timestamps and reports timestamp mode.
@@ -116,7 +116,7 @@ contract ParticipationTokenTest is Test {
         assertEq(_token.CLOCK_MODE(), "mode=timestamp");
     }
 
-    /// @notice DAO-1: checkpoints are keyed by timestamp, so the Governor can read historical votes and supply for
+    /// @notice Checkpoints are keyed by timestamp, so the Governor can read historical votes and supply for
     ///         proposal snapshots and quorum.
     function test_getPastVotes_withTimestampClock_returnsHistoricalValue() public {
         vm.prank(_alice);

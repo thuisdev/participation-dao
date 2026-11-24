@@ -13,7 +13,7 @@ import {Treasury} from "../src/Treasury.sol";
 /// @author Adrian (thuisdev)
 /// @notice Deploys token, timelock, governor, treasury and earner, wires all roles and hands every admin right to the
 ///         timelock. Uses short demo durations for the Sepolia end-to-end run; production values are in the README.
-/// @dev DAO-10: run without --broadcast to simulate, with --broadcast --verify to deploy and verify on Etherscan.
+/// @dev Run without --broadcast to simulate, with --broadcast --verify to deploy and verify on Etherscan.
 contract Deploy is Script {
     // -------------------------------------------------------------------------
     // Demo parameters (Sepolia)
@@ -68,7 +68,7 @@ contract Deploy is Script {
         // 2. Timelock: no proposers yet, open executor, deployer as temporary admin
         address[] memory proposers = new address[](0);
         address[] memory executors = new address[](1);
-        executors[0] = address(0); // DAO-2: executor is open
+        executors[0] = address(0); // executor is open
         timelock = new TimelockController(TIMELOCK_MIN_DELAY, proposers, executors, deployer);
 
         // 3.
@@ -82,17 +82,17 @@ contract Deploy is Script {
         // 5. Earner: timelock administers roles, deployer can pause
         earner = new Earner(token, treasury, deployer, address(timelock));
 
-        // 6. DAO-1: only the Earner can mint
+        // 6. Only the Earner can mint
         token.grantRole(token.MINTER_ROLE(), address(earner));
 
-        // 7. DAO-2: Governor is sole proposer and canceller of the timelock
+        // 7. Governor is sole proposer and canceller of the timelock
         timelock.grantRole(timelock.PROPOSER_ROLE(), address(governor));
         timelock.grantRole(timelock.CANCELLER_ROLE(), address(governor));
 
-        // 8. DAO-2: deployer gives up timelock admin, roles can only change through proposals
+        // 8. Deployer gives up timelock admin, roles can only change through proposals
         timelock.renounceRole(timelock.DEFAULT_ADMIN_ROLE(), deployer);
 
-        // 9. DAO-1 / DAO-8: start handing the token admin to the timelock. The first porposal accepts it, after that
+        // 9. Start handing the token admin to the timelock. The first porposal accepts it, after that
         // nobody but governance can grant MINTER_ROLE.
         token.beginDefaultAdminTransfer(address(timelock));
 

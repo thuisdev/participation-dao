@@ -11,7 +11,7 @@ import {ParticipationToken} from "../src/ParticipationToken.sol";
 import {Treasury} from "../src/Treasury.sol";
 
 /// @title DAOIntegrationTest
-/// @notice DAO-6 / DAO-10: full workflow with all contracts wired as in the deploy script. Proves that voting power comes
+/// @notice Full workflow with all contracts wired as in the deploy script. Proves that voting power comes
 ///         from participation, that quorum is reached and that an executed proposal changes state on the Treasury.
 contract DAOIntegrationTest is Test {
     // -------------------------------------------------------------------------
@@ -83,7 +83,7 @@ contract DAOIntegrationTest is Test {
             VOTING_DELAY, VOTING_PERIOD, PROPOSAL_THRESHOLD, QUORUM_PERCENTAGE, _token, _timelock
         );
 
-        // 4. Treasury owned by the timelock (DAO-3)
+        // 4. Treasury owned by the timelock
         _treasury = new Treasury(address(_timelock), _deployer);
 
         // 5. Earner: deployer can pause fast, timelock administers roles
@@ -99,12 +99,12 @@ contract DAOIntegrationTest is Test {
     }
 
     // -------------------------------------------------------------------------
-    // Happy path (DAO-6, DAO-7, DAO-10)
+    // Happy path
     // -------------------------------------------------------------------------
 
-    /// @notice DAO-6: earn -> delegate -> propose -> vote -> queue -> execute moves ETH from the Treasury to the grantee.
+    /// @notice Earn -> delegate -> propose -> vote -> queue -> execute moves ETH from the Treasury to the grantee.
     function test_proposalLifecycle_grantProposal_releasesEthFromTreasury() public {
-        // 1. Voting power comes from participation (DAO-4, DAO-5)
+        // 1. Voting power comes from participation
         _earnPointsAndDelegate(_alice, ALICE_FUNDING);
         _earnPointsAndDelegate(_bob, BOB_FUNDING);
         assertEq(_token.getVotes(_alice), ALICE_POINTS);
@@ -142,7 +142,7 @@ contract DAOIntegrationTest is Test {
         _governor.queue(targets, values, calldatas, descriptionHash);
         _assertState(proposalId, IGovernor.ProposalState.Queued);
 
-        // 6. Execute after the timelock delay; the Treasury emits GrantReleased (DAO-7)
+        // 6. Execute after the timelock delay; the Treasury emits GrantReleased
         vm.warp(_governor.proposalEta(proposalId) + 1);
         vm.expectEmit(true, false, false, true, address(_treasury));
         emit Treasury.GrantReleased(_grantee, GRANT_AMOUNT);
@@ -155,10 +155,10 @@ contract DAOIntegrationTest is Test {
     }
 
     // -------------------------------------------------------------------------
-    // Negative paths (DAO-6)
+    // Negative paths
     // -------------------------------------------------------------------------
 
-    /// @notice DAO-6: an account below the proposal threshold cannot create a proposal.
+    /// @notice An account below the proposal threshold cannot create a proposal.
     function test_propose_belowThreshold_revertsInsufficientProposerVotes() public {
         // Bob only checks in: 10 points, threshold is 20
         vm.startPrank(_bob);
@@ -178,7 +178,7 @@ contract DAOIntegrationTest is Test {
         _governor.propose(targets, values, calldatas, DESCRIPTION);
     }
 
-    /// @notice DAO-6: Against votes do not count towards quorum, so a proposal without For/Abstain votes is defeated.
+    /// @notice Against votes do not count towards quorum, so a proposal without For/Abstain votes is defeated.
     function test_state_onlyAgainstVotes_defeatedByQuorum() public {
         uint256 proposalId = _setUpVotersAndPropose();
 
@@ -193,7 +193,7 @@ contract DAOIntegrationTest is Test {
         _assertState(proposalId, IGovernor.ProposalState.Defeated);
     }
 
-    /// @notice DAO-6: votes are read at the snapshot, so points earned after it do not add voting weight.
+    /// @notice Votes are read at the snapshot, so points earned after it do not add voting weight.
     function test_castVote_pointsEarnedAfterSnapshot_doNotCount() public {
         uint256 proposalId = _setUpVotersAndPropose();
         vm.warp(_governor.proposalSnapshot(proposalId) + 1);
@@ -209,7 +209,7 @@ contract DAOIntegrationTest is Test {
         assertEq(weight, BOB_POINTS);
     }
 
-    /// @notice DAO-6: a queued proposal cannot be executed before the timelock delay has passed.
+    /// @notice A queued proposal cannot be executed before the timelock delay has passed.
     function test_execute_beforeTimelockDelay_reverts() public {
         uint256 proposalId = _setUpVotersAndPropose();
         (address[] memory targets, uint256[] memory values, bytes[] memory calldatas) = _buildGrantProposal();

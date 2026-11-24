@@ -12,9 +12,9 @@ import {Treasury} from "./Treasury.sol";
 /// @author Adrian (thuisdev)
 /// @notice Users earn ParticipationToken points by checking in once per epoch or by funding the DAO Treasury with ETH.
 ///         Points are capped per user and in total per epoch, so influence grows with participation, not with capital.
-/// @dev DAO-4: two earning actions (checkIn, fundTreasury), per-user and global caps per epoch, check-in claims stored
+/// @dev Two earning actions (checkIn, fundTreasury), per-user and global caps per epoch, check-in claims stored
 ///      in a per-user bitmap (one bit per epoch), awarded points stored in per-epoch counters, PointsEarned on every
-///      award. DAO-5: constant-time views for the current epoch, check-in status and remaining caps. DAO-8:
+///      award. Constant-time views for the current epoch, check-in status and remaining caps.
 ///      AccessControl manages DEFAULT_ADMIN_ROLE and PAUSER_ROLE, both earning actions are blocked while paused, and
 ///      the ETH transfer follows checks-effects-interactions. The Earner needs MINTER_ROLE on the token.
 contract Earner is AccessControl, Pausable {
@@ -50,7 +50,7 @@ contract Earner is AccessControl, Pausable {
     uint256 public constant POINTS_PER_ETH = 100;
 
     /// @notice Role allowed to pause and unpause both earning actions.
-    /// @dev DAO-8: separate from DEFAULT_ADMIN_ROLE so a fast responder can pause while role changes stay with governance.
+    /// @dev Separate from DEFAULT_ADMIN_ROLE so a fast responder can pause while role changes stay with governance.
     bytes32 public constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
 
     /// @notice Timestamp at which epoch 0 starts (deployment time).
@@ -66,13 +66,13 @@ contract Earner is AccessControl, Pausable {
     // State variables
     // -------------------------------------------------------------------------
 
-    /// @dev DAO-4: one bitmap per user, bit index = epoch. 256 epochs share one storage slot.
+    /// @dev One bitmap per user, bit index = epoch. 256 epochs share one storage slot.
     mapping(address user => BitMaps.BitMap) private _checkIns;
 
-    /// @dev DAO-4: points a user earned in an epoch, checked against USER_CAP_PER_EPOCH. A new epoch starts at zero.
+    /// @dev Points a user earned in an epoch, checked against USER_CAP_PER_EPOCH. A new epoch starts at zero.
     mapping(uint256 epoch => mapping(address user => uint256 points)) private _userPointsInEpoch;
 
-    /// @dev DAO-4: points all users earned in an epoch, checked against GLOBAL_CAP_PER_EPOCH.
+    /// @dev Points all users earned in an epoch, checked against GLOBAL_CAP_PER_EPOCH.
     mapping(uint256 epoch => uint256 points) private _totalPointsInEpoch;
 
     // -------------------------------------------------------------------------
@@ -80,7 +80,7 @@ contract Earner is AccessControl, Pausable {
     // -------------------------------------------------------------------------
 
     /// @notice Emitted whenever points are awarded.
-    /// @dev DAO-4: emitted before the mint so the event order follows checks-effects-interactions.
+    /// @dev Emitted before the mint so the event order follows checks-effects-interactions.
     /// @param user Account that earned the points.
     /// @param epoch Epoch in which the points were earned.
     /// @param action Action that earned the points.
@@ -119,7 +119,7 @@ contract Earner is AccessControl, Pausable {
     // -------------------------------------------------------------------------
 
     /// @notice Deploys the Earner, starts epoch 0 and assigns the initial roles.
-    /// @dev DAO-8: reverts with ZeroAddress if `initialAdmin` is zero, since nobody could manage roles afterwards. The
+    /// @dev Reverts with ZeroAddress if `initialAdmin` is zero, since nobody could manage roles afterwards. The
     ///      Treasury must be deployed first. MINTER_ROLE on the token is granted to this contract by the token admin
     ///      after deployment.
     /// @param token_ ParticipationToken that this contract mints points on.
@@ -144,8 +144,8 @@ contract Earner is AccessControl, Pausable {
     // -------------------------------------------------------------------------
 
     /// @notice Funds the DAO Treasury with ETH and earns POINTS_PER_ETH points per ETH.
-    /// @dev DAO-4: second earning action, subject to both caps. If a cap is exceeded the whole transaction reverts and
-    ///      the ETH stays with the user. DAO-8: blocked while paused; points are recorded and minted (effects) before the
+    /// @dev Second earning action, subject to both caps. If a cap is exceeded the whole transaction reverts and
+    ///      the ETH stays with the user. Blocked while paused; points are recorded and minted (effects) before the
     ///      ETH is forwarded to the Treasury (interaction).
     function fundTreasury() external payable whenNotPaused {
         uint256 amount = msg.value;
@@ -167,8 +167,8 @@ contract Earner is AccessControl, Pausable {
     }
 
     /// @notice Checks in for the current epoch and earns CHECK_IN_POINTS.
-    /// @dev DAO-4: first earning action, claimable once per epoch. The claim is marked in the caller's bitmap before
-    ///      points are awarded. DAO-8: blocked while paused.
+    /// @dev First earning action, claimable once per epoch. The claim is marked in the caller's bitmap before
+    ///      points are awarded. Blocked while paused.
     function checkIn() external whenNotPaused {
         uint256 epoch = currentEpoch();
 
@@ -182,19 +182,19 @@ contract Earner is AccessControl, Pausable {
     }
 
     /// @notice Pauses checkIn and fundTreasury.
-    /// @dev DAO-8: only callable by PAUSER_ROLE. Emits Paused.
+    /// @dev Only callable by PAUSER_ROLE. Emits Paused.
     function pause() external onlyRole(PAUSER_ROLE) {
         _pause();
     }
 
     /// @notice Resumes checkIn and fundTreasury.
-    /// @dev DAO-8: only callable by PAUSER_ROLE. Emits Unpaused.
+    /// @dev Only callable by PAUSER_ROLE. Emits Unpaused.
     function unpause() external onlyRole(PAUSER_ROLE) {
         _unpause();
     }
 
     /// @notice Returns whether a user has already checked in during a given epoch.
-    /// @dev DAO-5: constant-time view, reads one bit from the user's check-in bitmap.
+    /// @dev Constant-time view, reads one bit from the user's check-in bitmap.
     /// @param user Account to query.
     /// @param epoch Epoch to query.
     /// @return claimed True if `user` checked in during `epoch`.
@@ -203,7 +203,7 @@ contract Earner is AccessControl, Pausable {
     }
 
     /// @notice Returns how many points a user can still earn in the current epoch.
-    /// @dev DAO-5: constant-time view. Cannot underflow because a user's counter never exceeds USER_CAP_PER_EPOCH.
+    /// @dev Constant-time view. Cannot underflow because a user's counter never exceeds USER_CAP_PER_EPOCH.
     /// @param user Account to query.
     /// @return remaining Points the user can still earn this epoch (18 decimals).
     function remainingUserCap(address user) external view returns (uint256 remaining) {
@@ -211,7 +211,7 @@ contract Earner is AccessControl, Pausable {
     }
 
     /// @notice Returns how many points all users together can still earn in the current epoch.
-    /// @dev DAO-5: constant-time view. Cannot underflow because the total never exceeds GLOBAL_CAP_PER_EPOCH.
+    /// @dev Constant-time view. Cannot underflow because the total never exceeds GLOBAL_CAP_PER_EPOCH.
     /// @return remaining Points still available to all users this epoch (18 decimals).
     function remainingGlobalCap() external view returns (uint256 remaining) {
         return GLOBAL_CAP_PER_EPOCH - _totalPointsInEpoch[currentEpoch()];
@@ -222,7 +222,7 @@ contract Earner is AccessControl, Pausable {
     // -------------------------------------------------------------------------
 
     /// @notice Returns the current epoch number, starting at 0 on deployment.
-    /// @dev DAO-5: constant-time view. Integer division rounds down, so an epoch lasts exactly EPOCH_DURATION seconds.
+    /// @dev Constant-time view. Integer division rounds down, so an epoch lasts exactly EPOCH_DURATION seconds.
     /// @return epoch Number of full epochs elapsed since START_TIME.
     function currentEpoch() public view returns (uint256 epoch) {
         return (block.timestamp - START_TIME) / EPOCH_DURATION;
@@ -233,8 +233,8 @@ contract Earner is AccessControl, Pausable {
     // -------------------------------------------------------------------------
 
     /// @notice Checks both caps, records the points and mints them to the user.
-    /// @dev DAO-4: shared by both earning actions so the cap logic exists only once. The subtractions cannot underflow
-    ///      because the counters are only increased after the caps were checked. DAO-8: counters and event (effects)
+    /// @dev Shared by both earning actions so the cap logic exists only once. The subtractions cannot underflow
+    ///      because the counters are only increased after the caps were checked. Counters and event (effects)
     ///      come before the mint (interaction).
     /// @param user Account that earns the points.
     /// @param epoch Epoch the points count towards.

@@ -10,9 +10,9 @@ import {ParticipationGovernor} from "../src/ParticipationGovernor.sol";
 import {ParticipationToken} from "../src/ParticipationToken.sol";
 
 /// @title ParticipationGovernorTest
-/// @notice DAO-2 configuration tests: governance parameters, wiring of Governor, token and timelock, and the timelock
+/// @notice Configuration tests: governance parameters, wiring of Governor, token and timelock, and the timelock
 ///         role setup (Governor is sole proposer, open executor, no admin left). The proposal lifecycle is covered by the
-///         DAO-6 integration test.
+///         integration test.
 contract ParticipationGovernorTest is Test {
     // -------------------------------------------------------------------------
     // Constants
@@ -46,7 +46,7 @@ contract ParticipationGovernorTest is Test {
 
         _token = new ParticipationToken(_deployer, TOKEN_ADMIN_DELAY);
 
-        // DAO-2: no proposers yet (Governor does not exist), open executor, deployer as temporary admin
+        // No proposers yet (Governor does not exist), open executor, deployer as temporary admin
         address[] memory proposers = new address[](0);
         address[] memory executors = new address[](1);
         executors[0] = address(0);
@@ -56,21 +56,21 @@ contract ParticipationGovernorTest is Test {
             VOTING_DELAY, VOTING_PERIOD, PROPOSAL_THRESHOLD, QUORUM_PERCENTAGE, _token, _timelock
         );
 
-        // DAO-2: Governor becomes sole proposer and canceller of the timelock
+        // Governor becomes sole proposer and canceller of the timelock
         _timelock.grantRole(_timelock.PROPOSER_ROLE(), address(_governor));
         _timelock.grantRole(_timelock.CANCELLER_ROLE(), address(_governor));
 
-        // DAO-2: deployer gives up admin rights, from now on roles can only change through a proposal
+        // Deployer gives up admin rights, from now on roles can only change through a proposal
         _timelock.renounceRole(_timelock.DEFAULT_ADMIN_ROLE(), _deployer);
 
         vm.stopPrank();
     }
 
     // -------------------------------------------------------------------------
-    // Governance parameters (DAO-2)
+    // Governance parameters
     // -------------------------------------------------------------------------
 
-    /// @notice DAO-2: votingDelay, votingPeriod, proposalThreshold and quorum are set from the constructor arguments.
+    /// @notice votingDelay, votingPeriod, proposalThreshold and quorum are set from the constructor arguments.
     function test_constructor_validParams_setsGovernanceParameters() public view {
         assertEq(_governor.name(), "ParticipationGovernor");
         assertEq(_governor.votingDelay(), VOTING_DELAY);
@@ -79,19 +79,19 @@ contract ParticipationGovernorTest is Test {
         assertEq(_governor.quorumNumerator(), QUORUM_PERCENTAGE);
     }
 
-    /// @notice DAO-2: the Governor reads votes from the ParticipationToken and executes through the timelock.
+    /// @notice The Governor reads votes from the ParticipationToken and executes through the timelock.
     function test_constructor_validParams_wiresTokenAndTimelock() public view {
         assertEq(address(_governor.token()), address(_token));
         assertEq(_governor.timelock(), address(_timelock));
     }
 
-    /// @notice DAO-2: the Governor adopts the token's timestamp clock, so its durations are interpreted in seconds.
+    /// @notice The Governor adopts the token's timestamp clock, so its durations are interpreted in seconds.
     function test_clock_fromToken_usesTimestampMode() public view {
         assertEq(_governor.CLOCK_MODE(), "mode=timestamp");
         assertEq(_governor.clock(), vm.getBlockTimestamp());
     }
 
-    /// @notice DAO-2: parameters cannot be changed directly, only by the timelock while executing a proposal.
+    /// @notice Parameters cannot be changed directly, only by the timelock while executing a proposal.
     function test_setVotingDelay_byDeployer_revertsOnlyExecutor() public {
         vm.expectRevert(abi.encodeWithSelector(IGovernor.GovernorOnlyExecutor.selector, _deployer));
         vm.prank(_deployer);
@@ -99,33 +99,33 @@ contract ParticipationGovernorTest is Test {
     }
 
     // -------------------------------------------------------------------------
-    // Timelock setup (DAO-2)
+    // Timelock setup
     // -------------------------------------------------------------------------
 
-    /// @notice DAO-2: the timelock enforces the configured minimum delay between queue and execute.
+    /// @notice The timelock enforces the configured minimum delay between queue and execute.
     function test_getMinDelay_afterSetup_returnsConfiguredDelay() public view {
         assertEq(_timelock.getMinDelay(), TIMELOCK_MIN_DELAY);
     }
 
-    /// @notice DAO-2: the Governor holds the proposer and canceller roles, so it can queue and cancel operations.
+    /// @notice The Governor holds the proposer and canceller roles, so it can queue and cancel operations.
     function test_hasRole_governor_isProposerAndCanceller() public view {
         assertTrue(_timelock.hasRole(_timelock.PROPOSER_ROLE(), address(_governor)));
         assertTrue(_timelock.hasRole(_timelock.CANCELLER_ROLE(), address(_governor)));
     }
 
-    /// @notice DAO-2: the executor role is open (address(0)), so anyone can execute a proposal once the delay passed.
+    /// @notice The executor role is open (address(0)), so anyone can execute a proposal once the delay passed.
     function test_hasRole_zeroAddress_isExecutor() public view {
         assertTrue(_timelock.hasRole(_timelock.EXECUTOR_ROLE(), address(0)));
     }
 
-    /// @notice DAO-2: after setup the deployer keeps no role and the timelock administers itself.
+    /// @notice After setup the deployer keeps no role and the timelock administers itself.
     function test_hasRole_afterRenounce_deployerHasNoRolesAndTimelockIsAdmin() public view {
         assertFalse(_timelock.hasRole(_timelock.DEFAULT_ADMIN_ROLE(), _deployer));
         assertFalse(_timelock.hasRole(_timelock.PROPOSER_ROLE(), _deployer));
         assertTrue(_timelock.hasRole(_timelock.DEFAULT_ADMIN_ROLE(), address(_timelock)));
     }
 
-    /// @notice DAO-2: the former admin cannot add another proposer, so the Governor stays the sole proposer.
+    /// @notice The former admin cannot add another proposer, so the Governor stays the sole proposer.
     function test_grantRole_byFormerAdmin_revertsUnauthorizedAccount() public {
         bytes32 proposerRole = _timelock.PROPOSER_ROLE();
         bytes32 adminRole = _timelock.DEFAULT_ADMIN_ROLE();

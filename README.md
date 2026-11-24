@@ -14,8 +14,6 @@ votes, and govern a treasury through an OpenZeppelin Governor + TimelockControll
 
 **Stack:** Solidity · Foundry · OpenZeppelin Governor, TimelockController, ERC20Votes · Sepolia
 
-> Built as part of Metana's Full Stack Web3 Bootcamp.
-
 ---
 
 ## How it works
@@ -198,9 +196,9 @@ Security practices used:
 - **Admin handover:** the deploy script renounces the deployer's timelock admin role and starts the token admin transfer to the timelock. The first proposal (`acceptDefaultAdminTransfer`) completes it. After that, nobody can grant `MINTER_ROLE` outside of governance. Until that first proposal executes, the deployer is still token admin; in production I would avoid this window by granting the minter role in the token constructor to the precomputed Earner address and making the timelock admin from the start.
 - **Two permission systems in the Treasury** (`Ownable2Step` for payouts, `AccessControl` for pausing) both end at the timelock, so there is no second admin.
 
-**Proposal action.** For the concrete proposal action I implemented `releaseETH` rather than a
-separate managed contract with `setParam` – the spec allowed either. Every value-moving function of
-the Treasury is timelock-only.
+**Proposal action.** The concrete proposal action is `releaseETH` on the Treasury, rather than a
+separate managed contract with `setParam`. Every value-moving function of the Treasury is
+timelock-only.
 
 ---
 
