@@ -13,7 +13,7 @@ import {Time} from "@openzeppelin/contracts/utils/types/Time.sol";
 /// @title ParticipationToken - Non-transferable voting token of the Participation DAO
 /// @author Adrian (thuisdev)
 /// @notice Holds the voting power users earn through on-chain participation. Tokens cannot be transferred and are only
-///         minted by the Earner contract. Holders must delegate (to themselver or another acc)
+///         minted by the Earner contract. Holders must delegate (to themselves or another acc)
 /// @dev ERC20Votes stores checkpoints of voting power, which the Governor reads via getPastVotes.
 ///      Delegate, delegateBySig, delegates, getVotes, getPastVotes, getPastTotalSupply and the events
 ///      DelegateChanged and DelegateVotesChanged are inherited unchanged from OpenZeppelin Votes, which keeps the token

@@ -31,11 +31,11 @@ contract Deploy is Script {
     /// @notice Duration of the vote.
     uint32 public constant VOTING_PERIOD = 30 minutes;
 
-    /// @notice VOtes needed to create a proposal.
+    /// @notice Votes needed to create a proposal.
     uint256 public constant PROPOSAL_THRESHOLD = 20e18;
 
-    /// @notice QOrum as percentage of total supply at the proposal snapshot.
-    uint256 public constant QORUM_PERCENTAGE = 4;
+    /// @notice Quorum as percentage of total supply at the proposal snapshot.
+    uint256 public constant QUORUM_PERCENTAGE = 4;
 
     // -------------------------------------------------------------------------
     // Script
@@ -59,7 +59,7 @@ contract Deploy is Script {
     {
         vm.startBroadcast();
 
-        // Address of the account that signs the transaction (--acount)
+        // Address of the account that signs the transaction (--account)
         (, address deployer,) = vm.readCallers();
 
         // 1. Token, deployer is temporary admin
@@ -73,7 +73,7 @@ contract Deploy is Script {
 
         // 3.
         governor = new ParticipationGovernor(
-            VOTING_DELAY, VOTING_PERIOD, PROPOSAL_THRESHOLD, QORUM_PERCENTAGE, token, timelock
+            VOTING_DELAY, VOTING_PERIOD, PROPOSAL_THRESHOLD, QUORUM_PERCENTAGE, token, timelock
         );
 
         // 4. Treasury owner by the timelock, deployer can pause
