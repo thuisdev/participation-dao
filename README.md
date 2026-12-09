@@ -1,15 +1,15 @@
 # Participation DAO – Voting Power Earned, Not Bought
 
 A DAO where voting power is **earned through participation** instead of bought. Members check in
-once per day or fund the treasury, receive non-transferable points, delegate them to activate their
-votes, and govern a treasury through an OpenZeppelin Governor + TimelockController.
+once per day or fund the treasury, receive non-transferable points that count as votes right away
+(self-delegated on the first mint), and govern a treasury through an OpenZeppelin Governor + TimelockController.
 
 **Highlights**
 
-- Full proposal lifecycle executed on Sepolia: earn → delegate → propose → vote → queue → execute, with a real ETH grant paid out by the treasury
+- Full proposal lifecycle executed on Sepolia: earn → propose → vote → queue → execute, with a real ETH grant paid out by the treasury
 - Mechanism design against whales: per-user and global caps per epoch, so money helps but never buys unlimited influence
-- The DAO fully controls itself after deployment: the timelock owns the treasury and all admin roles, the deployer keeps only an emergency pause
-- 21 Foundry tests, including the full Governor + Timelock workflow, negative paths and a fuzz test
+- The DAO fully controls itself after deployment: the timelock owns the treasury and all admin roles, a separate pauser keeps only an emergency pause
+- 57 Foundry tests, including the full Governor + Timelock workflow on the real deploy script, caps, pausing, reentrancy and a fuzz test
 - Debugged a deployment that broke after a hard fork repriced contract creation (see [Problems & Solutions](#problems--solutions))
 
 **Stack:** Solidity · Foundry · OpenZeppelin Governor, TimelockController, ERC20Votes · Sepolia
@@ -22,7 +22,7 @@ votes, and govern a treasury through an OpenZeppelin Governor + TimelockControll
 flowchart LR
     U["Member"] -->|"checkIn / fundTreasury"| E["Earner"]
     E -->|mints points| T["ParticipationToken<br/>(non-transferable)"]
-    U -->|delegate| T
+    U -.->|"optional: re-delegate"| T
     T -->|voting power| G["Governor"]
     G -->|queue + execute| TL["Timelock"]
     TL -->|releaseETH| TR["Treasury"]
@@ -30,10 +30,10 @@ flowchart LR
 
 | Contract | Purpose |
 |---|---|
-| `ParticipationToken.sol` | `ERC20` + `ERC20Permit` + `ERC20Votes` + `AccessControlDefaultAdminRules`. Non-transferable (only mint/burn pass `_update`), minting restricted to `MINTER_ROLE`, clock switched to timestamps (ERC-6372). |
+| `ParticipationToken.sol` | `ERC20` + `ERC20Permit` + `ERC20Votes` + `AccessControlDefaultAdminRules`. Non-transferable (only mint/burn pass `_update`), self-delegation on first mint, minting restricted to `MINTER_ROLE`, clock switched to timestamps (ERC-6372). |
 | `Earner.sol` | The two earning actions, per-user and global caps per epoch, check-in bitmap, pause, `PointsEarned` event and constant-time views (`currentEpoch`, `claimedCheckIn`, `remainingUserCap`, `remainingGlobalCap`). |
 | `ParticipationGovernor.sol` | OpenZeppelin Governor composed of `GovernorSettings`, `GovernorCountingSimple`, `GovernorVotes`, `GovernorVotesQuorumFraction` and `GovernorTimelockControl`. All parameters come from the constructor. |
-| `Treasury.sol` | Holds ETH and ERC20. Owned by the timelock (`Ownable2Step`), payouts via `releaseETH` / `releaseERC20`, protected by `ReentrancyGuardTransient`, pausable. |
+| `Treasury.sol` | Holds ETH and ERC20. Owned by the timelock (`Ownable2Step`), payouts via `releaseETH` / `releaseERC20`, protected by `ReentrancyGuardTransient`, pausable by the pauser or the owner, pauser replaceable via `setPauser`. |
 | `TimelockController` | OpenZeppelin, unchanged. Deployed and wired in `script/Deploy.s.sol`. |
 
 ---
@@ -66,16 +66,17 @@ automatically starts from zero, nothing has to be reset.
 
 ## Delegation
 
-Holding points is **not** the same as having votes:
+In OpenZeppelin `Votes`, holding tokens is not the same as having votes: only delegated balances count.
+To make this invisible for members, the token **self-delegates an account on its first mint**:
 
-- After earning, a user has a **balance** but **0 votes**.
-- `delegate(self)` turns the balance into votes. `delegate(other)` gives the voting power to someone else; the tokens stay with the user.
-- Points minted later automatically follow the existing delegation.
+- After the first `checkIn` or `fundTreasury`, a user has a balance **and** the same amount of votes, no extra transaction needed.
+- `delegate(other)` still works and gives the voting power to someone else; the tokens stay with the user.
+- Later mints never overwrite a chosen delegation (`_update` only delegates if `delegates(to)` is still zero).
 - Votes are counted **at the proposal snapshot**. Points earned or delegations made after the snapshot don't count for that proposal.
 - `delegateBySig` works as well (inherited from OpenZeppelin `Votes`), so a third party or a frontend can submit a signed delegation and pay the gas.
 
 Delegation, checkpoints and the events `DelegateChanged` / `DelegateVotesChanged` are inherited
-unchanged from OpenZeppelin. I only changed the clock.
+from OpenZeppelin. I only changed the clock and added the self-delegation on first mint.
 
 ---
 
@@ -100,9 +101,33 @@ through a proposal.
 
 ---
 
+## Setup
+
+```bash
+git clone https://github.com/thuisdev/participation-dao
+cd participation-dao
+git submodule update --init --recursive
+cp .env.example .env   # SEPOLIA_RPC_URL, ETHERSCAN_API_KEY, optional PAUSER_ADDRESS
+forge build
+forge test
+```
+
+Deploy (the key stays in the Foundry keystore, never in `.env`):
+
+```bash
+forge script script/Deploy.s.sol --rpc-url sepolia --account deployer \
+  --broadcast --verify --skip-simulation --slow --gas-estimate-multiplier 105
+```
+
+---
+
 ## Deployment (Sepolia)
 
 All contracts are verified on Etherscan.
+
+> The Sepolia deployment corresponds to commit `ef13d8e`. Later commits address review
+> feedback (auto self-delegation, single admin system in the Treasury, configurable pauser, more tests), so the
+> deployed bytecode differs from `main`. The demo run below therefore still contains an explicit delegate step.
 
 | Contract | Address |
 |---|---|
@@ -144,7 +169,7 @@ Proposal ID: `103374908272685966258408061505453427036443460302698054147742314075
 
 ## Tests
 
-21 Foundry tests:
+57 Foundry tests:
 
 ```bash
 forge test
@@ -152,15 +177,20 @@ forge test
 
 | File | Tests | What it proves |
 |---|---|---|
-| `test/ParticipationToken.t.sol` | 7 | Only `MINTER_ROLE` can mint, `transfer`/`transferFrom` revert (incl. a fuzz test over any amount), the clock returns timestamps, checkpoints work with the timestamp clock (`getPastVotes`, `getPastTotalSupply`). |
+| `test/ParticipationToken.t.sol` | 9 | Only `MINTER_ROLE` can mint, `transfer`/`transferFrom` revert (incl. a fuzz test over any amount), the clock returns timestamps, checkpoints work with the timestamp clock, first mint self-delegates, a chosen delegate is never overwritten. |
 | `test/ParticipationGovernor.t.sol` | 9 | Parameters and wiring, Governor adopts the timestamp clock, parameters only changeable by governance, Governor is sole proposer/canceller, executor is open, deployer keeps no timelock role and cannot add a proposer. |
-| `test/DAOIntegration.t.sol` | 5 | Full workflow with Governor + Timelock: earn → delegate → propose → vote → queue → execute, plus negative paths. |
+| `test/Earner.t.sol` | 15 | Both earning actions and their events, once-per-epoch check-in, user cap across both actions, global cap with 20 maxed users, caps reset next epoch, pausing, views. |
+| `test/Treasury.t.sol` | 19 | Owner-only `releaseETH` / `releaseERC20`, all input checks, `TransferFailed`, reentrancy blocked, pauser veto, `setPauser`, and the governance recovery batch (`setPauser(0)` → `unpause` → payout). |
+| `test/DAOIntegration.t.sol` | 5 | Full workflow on contracts deployed by `script/Deploy.s.sol`: earn → propose → vote → queue → execute, with the same 2-action proposal as on Sepolia, plus negative paths. |
 
 The integration happy path proves three things, each with its own assertion:
 
 - **Voting power comes from participation:** `getVotes` equals the points from `checkIn` + `fundTreasury`.
 - **Quorum is reached:** `forVotes + abstainVotes >= quorum(snapshot)`.
-- **A real state change happens:** the treasury balance goes down and the grantee balance goes up by the grant amount, and `GrantReleased` is emitted.
+- **Real state changes happen:** the token admin moves to the timelock, the treasury balance goes down and the grantee balance goes up by the grant amount, and `GrantReleased` is emitted.
+
+**Mutation check.** To verify the tests actually guard the access control, I removed `onlyOwner` from
+`releaseETH`: `test_releaseETH_byNonOwner_revertsUnauthorized` fails, as it should.
 
 Negative paths: proposing below the threshold reverts with the exact numbers, a proposal with only
 Against votes is defeated by quorum, points earned after the snapshot don't add weight (Bob votes
@@ -169,7 +199,6 @@ with 30 while holding 50), and executing before the timelock delay reverts.
 **What I deliberately did not test, and why:**
 
 - **Inherited OpenZeppelin behaviour** (delegation events, `delegateBySig`, nonce replay protection, supply limits, `Ownable2Step` transfers, role admin logic, `unpause`). It is audited and tested by OpenZeppelin. My rule was: test what I wrote or configured, not how the library works internally.
-- **Some of my own edge cases** are not covered by dedicated tests yet: the per-user and global caps, the once-per-epoch revert, pausing, `releaseETH` input checks, `TransferFailed` and `releaseERC20`. These are the first tests I would add next.
 - The "execute too early" test uses a bare `vm.expectRevert()`, because the timelock error contains an operation id that is computed internally from the proposal and a salt.
 
 ---
@@ -183,8 +212,8 @@ Who can do what after deployment:
 | Earner | `MINTER_ROLE` on the token | Only participation creates voting power. |
 | Governor | `PROPOSER_ROLE` + `CANCELLER_ROLE` on the timelock | Only voted proposals reach the timelock. Governor is the sole proposer. |
 | `address(0)` | `EXECUTOR_ROLE` on the timelock | Anyone can execute a proposal once the delay passed, so nobody can block a decision by not executing it. |
-| Timelock | Owner of the Treasury, admin of token, Earner and Treasury roles | The DAO controls its own money and permissions. |
-| Deployer | Only `PAUSER_ROLE` on Earner and Treasury | Fast emergency stop without a proposal. No other rights left. |
+| Timelock | Owner of the Treasury, admin of token and Earner roles, appoints the Treasury pauser | The DAO controls its own money and permissions. |
+| Pauser (`PAUSER_ADDRESS`, defaults to the deployer) | `PAUSER_ROLE` on the Earner, `pauser` on the Treasury | Fast emergency stop without a proposal. No other rights. In production a multisig. |
 
 Security practices used:
 
@@ -194,7 +223,8 @@ Security practices used:
 - **No loops** in state-changing functions, storage is a few mappings and counters.
 - **Pause** blocks both earning actions (Earner) and both payout functions (Treasury). `Treasury.receive()` is intentionally not pausable, otherwise every `fundTreasury` would fail while payouts are paused.
 - **Admin handover:** the deploy script renounces the deployer's timelock admin role and starts the token admin transfer to the timelock. The first proposal (`acceptDefaultAdminTransfer`) completes it. After that, nobody can grant `MINTER_ROLE` outside of governance. Until that first proposal executes, the deployer is still token admin; in production I would avoid this window by granting the minter role in the token constructor to the precomputed Earner address and making the timelock admin from the start.
-- **Two permission systems in the Treasury** (`Ownable2Step` for payouts, `AccessControl` for pausing) both end at the timelock, so there is no second admin.
+- **Single admin system in the Treasury:** only `Ownable2Step`. The owner (timelock) controls payouts and appoints the pauser with `setPauser`; no second role system that could drift apart.
+- **Pauser is a veto, not a ruler:** if the pauser keeps blocking payouts, one proposal batches `setPauser(address(0))`, `unpause()` and the payout, and executes atomically.
 
 **Proposal action.** The concrete proposal action is `releaseETH` on the Treasury, rather than a
 separate managed contract with `setParam`. Every value-moving function of the Treasury is
@@ -232,11 +262,18 @@ with 200 runs brought it down to 17,167 bytes.
 **3. `forge fmt` removed braces around single-line `if` statements**, which the style guide requires.
 Fixed with `single_line_statement_blocks = "multi"`.
 
+**4. My tests did not notice when I removed `onlyOwner`.**
+In a code review I learned that a test suite can be green and still prove nothing about access control:
+removing `onlyOwner` from `releaseETH` broke no test, because only the happy path called it through the
+timelock. I added a dedicated Treasury and Earner test file with a negative test for every restricted
+function, and ran the same mutation again to confirm a test now fails.
+
 ---
 
 ## What I Learned
 
-- **Holding is not voting.** It took me a while to understand that a balance has zero voting power until you delegate, and that this is a design choice (cheaper checkpoints, representative voting), not a bug. Reading `Votes.sol` and `_transferVotingUnits` made it click.
+- **Holding is not voting.** It took me a while to understand that a balance has zero voting power until you delegate, and that this is a design choice (cheaper checkpoints, representative voting), not a bug. Reading `Votes.sol` and `_transferVotingUnits` made it click, and it is why I added self-delegation on the first mint.
+- **Test the deploy script, not a copy of it.** The integration test now runs `Deploy.run()`, so a wiring mistake in the script fails a test instead of only showing up on Sepolia.
 - **Clocks and snapshots.** Votes are read from checkpoints at a past timepoint to prevent double voting. Whether that timepoint is a block number or a timestamp is decided by the token (ERC-6372), and the Governor just adopts it. My first Governor had block-based numbers ("14400 = 2 days") that would have meant 4 hours with my timestamp token.
 - **Composition over writing it myself.** The Governor is almost entirely OpenZeppelin modules. My job was choosing modules, wiring roles and understanding why each override exists.
 - **Linters are input, not orders.** `missing-zero-check` flagged `releaseETH` even though the check is in a shared helper; `unsafe-typecast` was a good hint and led me to `Time.timestamp()`, which is what OpenZeppelin uses itself.

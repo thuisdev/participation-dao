@@ -62,25 +62,28 @@ contract Deploy is Script {
         // Address of the account that signs the transaction (--account)
         (, address deployer,) = vm.readCallers();
 
+        // Pauser from .env (e.g. a multisig), falls back to the deployer
+        address pauser = vm.envOr("PAUSER_ADDRESS", deployer);
+
         // 1. Token, deployer is temporary admin
         token = new ParticipationToken(deployer, TOKEN_ADMIN_DELAY);
 
         // 2. Timelock: no proposers yet, open executor, deployer as temporary admin
         address[] memory proposers = new address[](0);
         address[] memory executors = new address[](1);
-        executors[0] = address(0); // executor is open
+        executors[0] = address(0); // Executor is open
         timelock = new TimelockController(TIMELOCK_MIN_DELAY, proposers, executors, deployer);
 
-        // 3.
+        // 3. Governor: reads votes from the token, executes through the timelock
         governor = new ParticipationGovernor(
             VOTING_DELAY, VOTING_PERIOD, PROPOSAL_THRESHOLD, QUORUM_PERCENTAGE, token, timelock
         );
 
-        // 4. Treasury owner by the timelock, deployer can pause
-        treasury = new Treasury(address(timelock), deployer);
+        // 4. Treasury owned by the timelock, pauser can pause
+        treasury = new Treasury(address(timelock), pauser);
 
-        // 5. Earner: timelock administers roles, deployer can pause
-        earner = new Earner(token, treasury, deployer, address(timelock));
+        // 5. Earner: timelock administers roles, pauser can pause
+        earner = new Earner(token, treasury, pauser, address(timelock));
 
         // 6. Only the Earner can mint
         token.grantRole(token.MINTER_ROLE(), address(earner));
@@ -92,7 +95,7 @@ contract Deploy is Script {
         // 8. Deployer gives up timelock admin, roles can only change through proposals
         timelock.renounceRole(timelock.DEFAULT_ADMIN_ROLE(), deployer);
 
-        // 9. Start handing the token admin to the timelock. The first porposal accepts it, after that
+        // 9. Start handing the token admin to the timelock. The first proposal accepts it, after that
         // nobody but governance can grant MINTER_ROLE.
         token.beginDefaultAdminTransfer(address(timelock));
 

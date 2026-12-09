@@ -13,7 +13,7 @@ import {Time} from "@openzeppelin/contracts/utils/types/Time.sol";
 /// @title ParticipationToken - Non-transferable voting token of the Participation DAO
 /// @author Adrian (thuisdev)
 /// @notice Holds the voting power users earn through on-chain participation. Tokens cannot be transferred and are only
-///         minted by the Earner contract. Holders must delegate (to themselves or another acc)
+///         minted by the Earner contract. New holders are self-delegated on their first mint and can re-delegate.
 /// @dev ERC20Votes stores checkpoints of voting power, which the Governor reads via getPastVotes.
 ///      Delegate, delegateBySig, delegates, getVotes, getPastVotes, getPastTotalSupply and the events
 ///      DelegateChanged and DelegateVotesChanged are inherited unchanged from OpenZeppelin Votes, which keeps the token
@@ -56,8 +56,8 @@ contract ParticipationToken is ERC20, AccessControlDefaultAdminRules, ERC20Permi
     // -------------------------------------------------------------------------
 
     /// @notice Mints voting points to an account.
-    /// @dev Only callable by MINTER_ROLE (the Earner). Minted points only
-    ///      count as votes once `to` has delegated.
+    /// @dev Only callable by MINTER_ROLE (the Earner). Minted points count as votes immediately, because
+    ///      `to` is self-delegated on its first mint (see _update).
     /// @param to Account receiving the points.
     /// @param amount Number of points to mint, with 18 decimals.
     function mint(address to, uint256 amount) external onlyRole(MINTER_ROLE) {
@@ -98,7 +98,9 @@ contract ParticipationToken is ERC20, AccessControlDefaultAdminRules, ERC20Permi
     /// @notice Updates balances and voting units on mint and burn, and blocks every transfer.
     /// @dev The token is non-transferable. Only mints (`from` is zero) and burns (`to` is zero) pass. transfer and
     ///      transferFrom both route through this function and revert. super._update calls ERC20Votes, which moves the
-    ///      voting units to the delegate of `to` and writes a checkpoint.
+    ///      voting units to the delegate of `to` and writes a checkpoint. On a mint to an account without a delegate,
+    ///      the account is self-delegated, so participants can vote without an extra delegate transaction. An existing
+    ///      delegation is never overwritten.
     /// @param from Sender, the zero address for mints.
     /// @param to Recipient, the zero address for burns.
     /// @param value Amount of tokens moved.
@@ -107,5 +109,8 @@ contract ParticipationToken is ERC20, AccessControlDefaultAdminRules, ERC20Permi
             revert NonTransferable();
         }
         super._update(from, to, value);
+        if (from == address(0) && delegates(to) == address(0)) {
+            _delegate(to, to);
+        }
     }
 }

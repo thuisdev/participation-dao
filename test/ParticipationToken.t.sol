@@ -119,8 +119,6 @@ contract ParticipationTokenTest is Test {
     /// @notice Checkpoints are keyed by timestamp, so the Governor can read historical votes and supply for
     ///         proposal snapshots and quorum.
     function test_getPastVotes_withTimestampClock_returnsHistoricalValue() public {
-        vm.prank(_alice);
-        _token.delegate(_alice);
         uint256 snapshotTime = vm.getBlockTimestamp();
 
         vm.warp(vm.getBlockTimestamp() + 1 days);
@@ -133,5 +131,28 @@ contract ParticipationTokenTest is Test {
         assertEq(_token.getPastVotes(_alice, snapshotTime), ALICE_POINTS);
         assertEq(_token.getVotes(_alice), ALICE_POINTS + EXTRA_POINTS);
         assertEq(_token.getPastTotalSupply(snapshotTime), ALICE_POINTS + BOB_POINTS);
+    }
+
+    // -------------------------------------------------------------------------
+    // Auto self-delegation
+    // -------------------------------------------------------------------------
+
+    /// @notice The first mint self-delegates the holder, so earned points count as votes without a delegate call.
+    function test_mint_firstMint_selfDelegates() public view {
+        assertEq(_token.delegates(_alice), _alice);
+        assertEq(_token.getVotes(_alice), ALICE_POINTS);
+    }
+
+    /// @notice Later mints never overwrite a delegation the holder chose.
+    function test_mint_afterRedelegation_keepsChosenDelegate() public {
+        vm.prank(_alice);
+        _token.delegate(_bob);
+
+        vm.prank(_minter);
+        _token.mint(_alice, EXTRA_POINTS);
+
+        assertEq(_token.delegates(_alice), _bob);
+        assertEq(_token.getVotes(_bob), ALICE_POINTS + BOB_POINTS + EXTRA_POINTS);
+        assertEq(_token.getVotes(_alice), 0);
     }
 }
